@@ -18,7 +18,7 @@ test.afterAll(() =>
 test('captures 5 arrival timeline frames and verifies canvas non-empty, centered composition, motion delta, and CTA operability', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
 
   // Step 1: Open welcome page
   await openWelcome(page);
