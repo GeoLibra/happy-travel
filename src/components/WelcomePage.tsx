@@ -18,7 +18,7 @@ import {
 import { ShowroomAssetManager } from './showroom/asset-manager';
 import { useI18n } from '../i18n';
 
-const F1_SHOWROOM_MODEL_URL = '/models/2024_redbull_rb20_showroom_v5.glb?v=native-parts-2';
+const F1_SHOWROOM_MODEL_URL = '/models/2026_redbull_rb22_showroom_v1.glb?v=rb22-1';
 
 const StartLights = ({ progress, isPressing }: { progress: number, isPressing: boolean }) => {
   if (!isPressing && progress === 0) return null;
@@ -27,19 +27,20 @@ const StartLights = ({ progress, isPressing }: { progress: number, isPressing: b
   const lightsOn = isGreen ? 5 : Math.ceil(progress / 20);
 
   return (
-    <div className="absolute top-8 sm:top-12 md:top-16 landscape:top-4 left-1/2 -translate-x-1/2 z-[70] flex gap-2 sm:gap-4 md:gap-6 landscape:gap-2 p-2 sm:p-5 landscape:p-2 bg-black/80 backdrop-blur-xl rounded-xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in duration-300">
+    <div className="absolute top-8 sm:top-12 md:top-16 landscape:top-4 left-1/2 -translate-x-1/2 z-[70] flex gap-2 sm:gap-4 md:gap-6 landscape:gap-2 p-2.5 sm:p-5 landscape:p-2 bg-[#0b0e14]/90 backdrop-blur-xl rounded-xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in duration-300">
+      <div className="pointer-events-none absolute inset-x-4 top-0 h-[2px] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
       {[...Array(5)].map((_, i) => {
         const isOn = i < lightsOn;
         const colorClass = isGreen
-          ? 'bg-[#22c55e] shadow-[0_0_30px_#22c55e,0_0_60px_#22c55e]'
-          : 'bg-[#E10600] shadow-[0_0_25px_#E10600,0_0_50px_#E10600]';
+          ? 'bg-[#22c55e] shadow-[0_0_24px_#22c55e,0_0_54px_rgba(34,197,94,0.85),inset_0_2px_6px_rgba(255,255,255,0.65)]'
+          : 'bg-[#E10600] shadow-[0_0_22px_#E10600,0_0_48px_rgba(225,6,0,0.85),inset_0_2px_6px_rgba(255,220,180,0.55)]';
 
         return (
-          <div key={i} className="flex flex-col gap-1.5 sm:gap-3 landscape:gap-1 p-1 sm:p-2.5 landscape:p-1 bg-[#1a1a1a] rounded-lg border border-white/5 shadow-inner">
-             <div className={`w-6 h-6 sm:w-10 sm:h-10 md:w-14 md:h-14 landscape:w-5 landscape:h-5 rounded-full transition-all duration-75 ${isOn ? colorClass : 'bg-white/5'}`} />
-             <div className={`w-6 h-6 sm:w-10 sm:h-10 md:w-14 md:h-14 landscape:w-5 landscape:h-5 rounded-full transition-all duration-75 ${isOn ? colorClass : 'bg-white/5'}`} />
+          <div key={i} className="flex flex-col gap-1.5 sm:gap-3 landscape:gap-1 p-1 sm:p-2.5 landscape:p-1 bg-[#161920] rounded-lg border border-white/10 shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)]">
+             <div className={`w-6 h-6 sm:w-10 sm:h-10 md:w-14 md:h-14 landscape:w-5 landscape:h-5 rounded-full transition-all duration-75 ${isOn ? colorClass : 'bg-white/[0.06] shadow-[inset_0_2px_6px_rgba(0,0,0,0.7)]'}`} />
+             <div className={`w-6 h-6 sm:w-10 sm:h-10 md:w-14 md:h-14 landscape:w-5 landscape:h-5 rounded-full transition-all duration-75 ${isOn ? colorClass : 'bg-white/[0.06] shadow-[inset_0_2px_6px_rgba(0,0,0,0.7)]'}`} />
           </div>
-        )
+        );
       })}
     </div>
   );
@@ -391,7 +392,7 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
               </div>
 
               <div className="mt-4 flex justify-between items-center text-[9px] font-black text-slate-500 tracking-widest uppercase italic transform -skew-x-12">
-                <span>RB20 SYSTEM INIT</span>
+                <span>RB22 SYSTEM INIT</span>
                 <motion.span
                   animate={{ opacity: [1, 0, 1] }}
                   transition={{ repeat: Infinity, duration: 1 }}
@@ -538,13 +539,17 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 setIsPressing(false);
               }}
               onClick={handleEnter}
-              className="group relative z-[90] inline-flex items-center justify-center gap-2 px-10 py-4 w-[280px] sm:w-[360px] bg-[#FFB800] text-[#001A30] font-black text-lg sm:text-2xl uppercase tracking-wider transform -skew-x-12 pointer-events-auto cursor-pointer select-none"
+              className="group relative z-[90] inline-flex items-center justify-center gap-2 px-10 py-4 w-[280px] sm:w-[360px] bg-[#FFB800] text-[#001A30] font-black text-lg sm:text-2xl uppercase tracking-wider transform -skew-x-12 pointer-events-auto cursor-pointer select-none overflow-hidden shadow-[0_12px_36px_rgba(255,184,0,0.28)] border border-white/25 transition-shadow duration-200 hover:shadow-[0_14px_42px_rgba(225,6,0,0.45)]"
             >
 
               <div
-                className="absolute left-0 top-0 bottom-0 bg-[#E10600]"
+                className="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-[#C80500] via-[#E10600] to-[#FF2A1A]"
                 style={{ width: `${progress}%` }}
-              />
+              >
+                {progress > 0 && progress < 100 && (
+                  <div className="absolute right-0 top-0 bottom-0 w-3 bg-gradient-to-r from-transparent to-white/80 blur-[1px]" />
+                )}
+              </div>
 
 <span className="relative z-10 flex items-center gap-2 skew-x-12 w-[240px] justify-center text-base sm:text-lg whitespace-nowrap">
   <Zap size={18} className="flex-shrink-0"/>
@@ -585,13 +590,13 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
             >
               <div className="relative flex items-center justify-center text-[10px] sm:text-xs font-mono font-bold tracking-[0.15em] sm:tracking-[0.2em] transform -skew-x-12">
                 <span className="relative z-10 text-transparent bg-clip-text bg-gradient-to-r from-slate-400 to-[#FFB800]">
-                  // MAX VERSTAPPEN #1 // ORACLE RED BULL RACING
+                  // MAX VERSTAPPEN #3 // ORACLE RED BULL RACING · RB22
                 </span>
                 <span className="absolute left-[1px] top-0 z-0 text-[#E10600] opacity-70 animate-[glitch_3s_infinite_linear_alternate-reverse] mix-blend-screen whitespace-nowrap">
-                  // MAX VERSTAPPEN #1 // ORACLE RED BULL RACING
+                  // MAX VERSTAPPEN #3 // ORACLE RED BULL RACING · RB22
                 </span>
                 <span className="absolute -left-[1px] top-0 z-0 text-[#001A30] opacity-80 animate-[glitch_2s_infinite_linear_alternate] mix-blend-screen whitespace-nowrap">
-                  // MAX VERSTAPPEN #1 // ORACLE RED BULL RACING
+                  // MAX VERSTAPPEN #3 // ORACLE RED BULL RACING · RB22
                 </span>
               </div>
 
@@ -608,6 +613,19 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-[#001A30] animate-pulse" style={{ animationDelay: '1s' }} /><span>48 Pole Positions</span></div>
               </motion.div>
             </motion.div>
+          </div>
+        </div>
+
+        {/* Bottom safe-area showroom gesture hint (below car canvas, clear of car silhouette) */}
+        <div
+          className={`fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-[70] pointer-events-none max-w-[calc(100vw-24px)] transition-opacity duration-700 ${
+            progress >= 100 && !isTransitioning ? 'opacity-100' : 'opacity-0'
+          }`}
+          aria-hidden={progress < 100 || isTransitioning}
+        >
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#001A30]/80 border border-[#38d4ff]/30 backdrop-blur-md text-[9.5px] sm:text-xs font-mono font-semibold tracking-wide sm:tracking-wider text-sky-100/95 shadow-[0_8px_24px_rgba(0,0,0,0.45)] whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#38d4ff] animate-pulse shrink-0" />
+            <span>{t('welcome.carHints')}</span>
           </div>
         </div>
       </div>

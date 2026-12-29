@@ -63,7 +63,7 @@ describe('loadCountdownVehicle', () => {
     expect(countdownSnapshot().vehicles).toBe(0);
   });
 
-  it('uses the accepted RB20 asset and reports a failed asset load', async () => {
+  it('uses the accepted RB22 asset and reports a failed asset load', async () => {
     const failure = new Error('model unavailable');
     const loader = {
       loadModel: vi.fn().mockResolvedValue({
@@ -75,7 +75,7 @@ describe('loadCountdownVehicle', () => {
     };
 
     await expect(loadCountdownVehicle({ loader })).rejects.toThrow('model unavailable');
-    expect(loader.loadModel).toHaveBeenCalledWith('/models/2024_redbull_rb20_showroom_v5.glb');
+    expect(loader.loadModel).toHaveBeenCalledWith('/models/2026_redbull_rb22_showroom_v1.glb');
   });
 
   it('applies distinct desktop and mobile poses to keep the car in front of the digits', () => {

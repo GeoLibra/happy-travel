@@ -605,7 +605,7 @@ function HappyTravelApp({ onOpenCountdown, countdownTriggerRef, inactive }: Happ
           viewMode === 'list' && "hidden md:block"
         )}>
           <MapComponent
-            active={!inactive}
+            active={!inactive && !showWelcome}
             locations={allLocations}
             selectedLocationId={selectedLocationId}
             onMarkerClick={(loc) => setSelectedLocationId(loc.id)}

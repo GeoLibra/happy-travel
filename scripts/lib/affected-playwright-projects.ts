@@ -52,12 +52,12 @@ const F1_BROWSER_PATHS = [
   /^src\/components\/showroom\//,
   /^src\/lib\/(?:f1-|showroom-)/,
   /^src\/lib\/model-loader\.ts$/,
-  /^public\/models\/.*(?:f1|rb20|redbull|showroom).*\.glb$/i,
+  /^public\/models\/.*(?:f1|rb20|rb22|redbull|showroom).*\.glb$/i,
   /^tests\/e2e\/f1\//,
   /^tests\/e2e\/renderer-lifecycle\.spec\.ts$/,
   /^tests\/e2e\/pages\/(?:WelcomePage|ShowroomPage)\.ts$/,
   /^tests\/memory\/memlab\/f1-welcome\.cjs$/,
-  /^scripts\/(?:check-f1|verify-f1|verify-rb20|f1-|run-f1)/,
+  /^scripts\/(?:check-f1|verify-f1|verify-rb20|verify-rb22|f1-|run-f1)/,
 ];
 
 const COUNTDOWN_BROWSER_PATHS = [
@@ -69,7 +69,7 @@ const COUNTDOWN_BROWSER_PATHS = [
   /^src\/lib\/model-loader\.ts$/,
   /^src\/lib\/showroom-quality\.ts$/,
   /^public\/environments\/lythwood_room_1k\.hdr$/,
-  /^public\/models\/.*(?:rb20|redbull|showroom).*\.glb$/i,
+  /^public\/models\/.*(?:rb20|rb22|redbull|showroom).*\.glb$/i,
   /^tests\/(?:e2e|unit)\/race-countdown\//,
   /^tests\/e2e\/pages\/RaceCountdownPage\.ts$/,
 ];

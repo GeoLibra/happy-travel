@@ -115,7 +115,7 @@ const welcomeSource = readFileSync(welcomePagePath, 'utf8');
 
 assert.match(
   welcomeSource,
-  /onPointerDown=\{\(\) => \{[\s\S]*?audioRef\.current\.play\(\)/,
+  /onPointerDown=\{\([^)]*\) => \{[\s\S]*?audioRef\.current\.play\(\)/,
   'WelcomePage.tsx must play audio directly inside the pointer gesture',
 );
 

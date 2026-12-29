@@ -1,5 +1,5 @@
 export const SHOWROOM_ASSETS = {
-  car: '/models/2024_redbull_rb20_showroom_v5.glb',
+  car: '/models/2026_redbull_rb22_showroom_v1.glb',
   studioHdr: '/environments/ferndale_studio_09_1k.hdr',
   nightHdr: '/environments/rooftop_night_1k.hdr',
 } as const;

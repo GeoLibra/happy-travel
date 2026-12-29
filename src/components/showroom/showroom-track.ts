@@ -61,21 +61,23 @@ export const createShowroomTrack = (options?: ShowroomFactoryOptions): ShowroomT
 
       if (!isVertical) {
           // -- GROUND LINES --
-          // Spread X: concentrated in the center, tapering out. Range ~[-35, 35]
-          const xDist = (Math.pow(Math.random(), 3.0) * 45);
+          // Spread X: distribute smoothly across track width without stacking into a blown-out white bar
+          const xDist = 0.8 + Math.pow(Math.random(), 2.15) * 44.2;
           x = Math.random() < 0.5 ? xDist : -xDist;
           y = 0; // Flat on the road
 
-          // Strict color matching based on the reference image
+          // Oracle Red Bull Racing F1 telemetry track palette
           if (Math.abs(x) < 4) {
-               // Center track: Bright exhaust lines. Mostly fine white, some bright blue/purple hues
-               c = rng > 0.95 ? new THREE.Color('#d4e4ff') : COLORS.white;
+               // Center racing line: crisp titanium hairlines with championship gold apex tracers
+               c = rng > 0.82 ? COLORS.yellow : rng > 0.55 ? new THREE.Color('#8cd8ff') : new THREE.Color('#dbeafe');
           } else if (x < -2) {
-              // Left side: Icy cyan blue to deep blue
-              c = new THREE.Color().lerpColors(new THREE.Color('#00ccff'), new THREE.Color('#0033cc'), Math.abs(x)/45);
+              // Left aero wake: electric ice-cyan to deep Oracle cobalt
+              c = new THREE.Color().lerpColors(new THREE.Color('#38d4ff'), new THREE.Color('#0044cc'), Math.abs(x) / 45);
           } else if (x > 2) {
-              // Right side: Bright magenta to deep purple
-              c = new THREE.Color().lerpColors(new THREE.Color('#e040fb'), new THREE.Color('#651fff'), Math.abs(x)/45);
+              // Right DRS/kerb lane: Red Bull racing crimson blending into championship gold
+              c = rng > 0.70
+                ? new THREE.Color().lerpColors(new THREE.Color('#FFB800'), new THREE.Color('#E10600'), Math.abs(x) / 45)
+                : new THREE.Color().lerpColors(new THREE.Color('#ff2b2b'), new THREE.Color('#7a0014'), Math.abs(x) / 45);
           } else {
                c = COLORS.white;
           }
@@ -90,11 +92,11 @@ export const createShowroomTrack = (options?: ShowroomFactoryOptions): ShowroomT
           y = Math.pow(Math.random(), 2.0) * (curveFactor * 8);
 
           if (x < 0) {
-               // Left wall: deep blue
-               c = new THREE.Color().lerpColors(new THREE.Color('#0055ff'), new THREE.Color('#001155'), y/200);
+               // Left wall: electric cobalt blue
+               c = new THREE.Color().lerpColors(new THREE.Color('#0088ff'), new THREE.Color('#001855'), y / 200);
           } else {
-               // Right wall: deep purple
-               c = new THREE.Color().lerpColors(new THREE.Color('#9900ff'), new THREE.Color('#220044'), y/200);
+               // Right wall: Red Bull crimson-amber energy wall
+               c = new THREE.Color().lerpColors(new THREE.Color('#e10600'), new THREE.Color('#4a0a10'), y / 200);
           }
       }
 
@@ -104,12 +106,12 @@ export const createShowroomTrack = (options?: ShowroomFactoryOptions): ShowroomT
       // Very long lines to create continuous feel without gaps
       const length = 100 + Math.random() * 300;
 
-      // Fine hairlines: mostly very thin, rarely thick
+      // Fine hairlines: razor-sharp telemetry streaks without additive center blowout
       let width;
-      if (!isVertical && Math.abs(x) < 3 && rng > 0.98) {
-           width = 1.0 + Math.random() * 1.5; // Rare thick center glowing lines
+      if (!isVertical && Math.abs(x) < 3.5 && rng > 0.96) {
+           width = 0.35 + Math.random() * 0.45; // Subtle center accent streaks
       } else {
-           width = 0.05 + Math.random() * 0.4;
+           width = 0.04 + Math.random() * 0.24;
       }
 
       const speedMultiplier = 0.5 + Math.random() * 0.8;

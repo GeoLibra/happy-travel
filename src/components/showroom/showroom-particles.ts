@@ -68,8 +68,9 @@ export const createCpuParticleField = (
             vColor = color;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
             float dist = length(mvPosition.xyz);
-          vAlpha = smoothstep(80.0, 20.0, dist) * 0.8;
-            gl_PointSize = size * uPixelRatio * (50.0 / -mvPosition.z);
+            float twinkle = 0.72 + 0.28 * sin(uTime * 2.2 + position.x * 0.13 + position.z * 0.09);
+            vAlpha = smoothstep(140.0, 22.0, dist) * 0.85 * twinkle;
+            gl_PointSize = clamp(size * uPixelRatio * (56.0 / max(-mvPosition.z, 1.0)), 1.0, 28.0);
             gl_Position = projectionMatrix * mvPosition;
           }
         `,
@@ -79,7 +80,10 @@ export const createCpuParticleField = (
           void main() {
             float d = length(gl_PointCoord - vec2(0.5));
             if (d > 0.5) discard;
-            gl_FragColor = vec4(vColor, vec3(pow(1.0 - smoothstep(0.0, 0.5, d), 1.5)) * vAlpha);
+            float falloff = pow(1.0 - smoothstep(0.0, 0.5, d), 1.65);
+            float hotCore = smoothstep(0.22, 0.0, d);
+            vec3 finalColor = mix(vColor, vec3(1.0), hotCore * 0.45);
+            gl_FragColor = vec4(finalColor, falloff * vAlpha);
           }
         `,
     transparent: true,
@@ -208,9 +212,9 @@ export const createSpeedLineField = (options?: ShowroomFactoryOptions): SpeedLin
         void main() {
           vColor = color;
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          float depth = -mvPosition.z;
-          vAlpha = smoothstep(100.0, 10.0, depth) * 0.7;
-          gl_PointSize = size * uPixelRatio * (80.0 / depth);
+          float depth = max(-mvPosition.z, 1.0);
+          vAlpha = smoothstep(130.0, 12.0, depth) * 0.82;
+          gl_PointSize = clamp(size * uPixelRatio * (92.0 / depth), 1.5, 42.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
@@ -220,9 +224,12 @@ export const createSpeedLineField = (options?: ShowroomFactoryOptions): SpeedLin
         uniform float uOpacity;
         void main() {
           vec2 uv = gl_PointCoord - vec2(0.5);
-          float d = length(vec2(uv.x * 0.3, uv.y));
+          float d = length(vec2(uv.x * 0.24, uv.y * 1.15));
           if (d > 0.5) discard;
-          gl_FragColor = vec4(vColor, vec3(pow(1.0 - smoothstep(0.0, 0.5, d), 2.0)) * vAlpha * uOpacity);
+          float streak = pow(1.0 - smoothstep(0.0, 0.5, d), 1.85);
+          float core = smoothstep(0.18, 0.0, d);
+          vec3 finalColor = mix(vColor, vec3(1.0), core * 0.5);
+          gl_FragColor = vec4(finalColor, streak * vAlpha * uOpacity);
         }
       `,
     transparent: true,

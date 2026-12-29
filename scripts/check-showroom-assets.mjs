@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 
 const assets = {
-  model: 'public/models/2024_redbull_rb20_showroom_v5.glb',
+  model: 'public/models/2026_redbull_rb22_showroom_v1.glb',
   studio: 'public/environments/ferndale_studio_09_1k.hdr',
   night: 'public/environments/rooftop_night_1k.hdr',
 };
@@ -90,18 +90,18 @@ const welcomeSource = await readFile('src/components/WelcomePage.tsx', 'utf8');
 const showroomAssetsSource = await readFile('src/components/showroom/showroom-assets.ts', 'utf8');
 assert.match(
   airflowCheckSource,
-  /public\/models\/2024_redbull_rb20_showroom_v5\.glb/,
+  /public\/models\/2026_redbull_rb22_showroom_v1\.glb/,
   'the airflow check must read the real shipped showroom GLB',
 );
 assert.match(
   welcomeSource,
-  /\/models\/2024_redbull_rb20_showroom_v5\.glb\?v=native-parts-2/,
-  'the welcome scene must load the versioned v5 RB20 showroom GLB',
+  /\/models\/2026_redbull_rb22_showroom_v1\.glb\?v=rb22-1/,
+  'the welcome scene must load the versioned v1 RB22 showroom GLB',
 );
 assert.match(
   showroomAssetsSource,
-  /\/models\/2024_redbull_rb20_showroom_v5\.glb/,
-  'the showroom asset registry must expose the v5 RB20 showroom GLB',
+  /\/models\/2026_redbull_rb22_showroom_v1\.glb/,
+  'the showroom asset registry must expose the v1 RB22 showroom GLB',
 );
 for (const pivotName of ['WheelPivot_FL', 'WheelPivot_FR', 'WheelPivot_RL', 'WheelPivot_RR']) {
   assert.match(

@@ -40,6 +40,11 @@ import { advanceF1AirflowTime, createF1Airflow } from './effects/f1Airflow';
 import { createF1StudioLighting } from './effects/f1StudioLighting';
 import { createStudioReflection } from './effects/studioReflection';
 import {
+  createF1CarTelemetryController,
+  createF1StudioEnvironment,
+  createF1StudioStage,
+} from './effects/f1CarTelemetryEffects';
+import {
   bindF1GlitchContextRecovery,
   createF1GlitchPostProcess,
   measureF1RendererProgramDelta,
@@ -192,7 +197,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
     const pixelRatio = Math.min(window.devicePixelRatio, 2);
     renderer.setPixelRatio(pixelRatio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.35;
+    renderer.toneMappingExposure = 1.24;
     stateRef.current.baseUniforms.uPixelRatio.value = pixelRatio;
 
     // We will render bgScene first, then scene on top without clearing
@@ -291,7 +296,10 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
       prefersReducedMotion,
     };
     let glitchPostProcess: F1GlitchPostProcess | null = null;
+    const studioEnvironment = createF1StudioEnvironment(renderer, scene);
     const studioLighting = createF1StudioLighting(scene);
+    const studioStage = createF1StudioStage(scene);
+    const carTelemetry = createF1CarTelemetryController();
     const reflection = createStudioReflection({
       renderer,
       scene,
@@ -322,20 +330,20 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
     }
 
     // ── 3D Lighting for F1 Model ──
-    const ambientLight = new THREE.HemisphereLight(0xeaf6ff, 0x17324a, 1.65);
+    const ambientLight = new THREE.HemisphereLight(0xeaf6ff, 0x17324a, 1.15);
     scene.add(ambientLight);
 
     // Bright camera-side key light keeps the dark carbon-fibre pieces readable
     // when they separate and no longer receive light bounced from nearby parts.
-    const mainLight = new THREE.DirectionalLight(0xfff4dc, 3.4);
+    const mainLight = new THREE.DirectionalLight(0xfff4dc, 2.65);
     mainLight.position.set(8, 16, 24);
     scene.add(mainLight);
 
-    const fillLight = new THREE.DirectionalLight(0x8bd8ff, 2.25);
+    const fillLight = new THREE.DirectionalLight(0x8bd8ff, 1.85);
     fillLight.position.set(-18, 8, 16);
     scene.add(fillLight);
 
-    const lowerFillLight = new THREE.PointLight(0xffc85a, 2.4, 90, 1.4);
+    const lowerFillLight = new THREE.PointLight(0xffc85a, 2.1, 90, 1.4);
     lowerFillLight.position.set(4, -4, 18);
     scene.add(lowerFillLight);
 
@@ -389,6 +397,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         if (!isCarMaterialReplaced) {
             isCarMaterialReplaced = applyHologramMaterial(f1CarGroup);
         }
+        carTelemetry.bind(f1CarGroup);
 
         airflow = createF1Airflow(usesLowPowerAirflow ? 'low' : 'high', {
           bounds: f1AssembledLocalBounds,
@@ -676,10 +685,13 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
       renderer.render(bgScene, bgCamera);
       // 2. Update the reflection and restore the requested composition target.
       const previousAutoClear = renderer.autoClear;
+      const stageWasVisible = studioStage.mesh.visible;
+      studioStage.mesh.visible = false;
       renderer.autoClear = true;
       try {
         reflection.render();
       } finally {
+        studioStage.mesh.visible = stageWasVisible;
         renderer.autoClear = previousAutoClear;
         renderer.setRenderTarget(target);
       }
@@ -747,6 +759,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
       },
       onContextRestored: () => {
         rendererAudit.contextRestores += 1;
+        studioEnvironment.rebuild();
         initializeGlitchPostProcess();
       },
     });
@@ -783,6 +796,14 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         }
       }
       studioLighting.update(wheelMotion.holdIntensity);
+      rimLight.intensity = 1.65 + racingSpeed * 1.15 + wheelMotion.holdIntensity * 1.35;
+      carTelemetry.update({
+        time,
+        delta,
+        racingSpeed,
+        holdIntensity: wheelMotion.holdIntensity,
+        reducedMotion: prefersReducedMotion,
+      });
 
       applyF1WheelAngle(
         f1Wheels,
@@ -832,6 +853,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
           if (hologramProgress >= 1.0 && isCarMaterialReplaced && f1CarGroup) {
               if (revertHologramMaterial(f1CarGroup)) {
                   isCarMaterialReplaced = false; // Prevents calling it every frame
+                  carTelemetry.bind(f1CarGroup);
                   // The restored GLB materials have different target-specific
                   // programs from the hologram clones. Validate them now, while
                   // the clean hold still precedes the first glitch pulse.
@@ -843,6 +865,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
           // If user lets go before 100%, re-apply the hologram effect next time it shows
           if (!isCarMaterialReplaced && f1CarGroup) {
               isCarMaterialReplaced = applyHologramMaterial(f1CarGroup);
+              carTelemetry.bind(f1CarGroup);
           }
       }
       
@@ -946,9 +969,8 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         const targetY = s.progress >= 100 ? -10 : -10 + engineVibration;
         f1CarGroup.position.y = dampF1ArrivalValue(f1CarGroup.position.y, targetY, delta, 10);
 
-        // Keep the physically wider native RB20 inside narrow viewports while
-        // preserving the established desktop framing.
-        const finalScale = window.innerWidth < 640 ? 9 : 12;
+        // Frame the sleeker 2026 RB22 cleanly across narrow mobile and desktop viewports.
+        const finalScale = window.innerWidth < 640 ? 8.8 : 12.8;
         const targetScale = finalScale * (2 / 3 + progressFactor / 3);
         const settledScale = dampF1ArrivalValue(f1CarGroup.scale.x, targetScale, delta, 8);
         f1CarGroup.scale.setScalar(settledScale);
@@ -1020,6 +1042,19 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         floorY: reflection.floor.position.y,
         clearance: 0.03,
       });
+      if (f1CarGroup) {
+        studioStage.update({
+          time,
+          reveal: studioReveal,
+          explodeAmount,
+          holdIntensity: wheelMotion.holdIntensity,
+          carX: f1CarGroup.position.x,
+          carZ: f1CarGroup.position.z,
+          carYaw: f1CarGroup.rotation.y,
+          floorY: reflection.floor.position.y,
+          scale: f1CarGroup.scale.x,
+        });
+      }
       explodedCoreLight.intensity = 0.35 + explodeAmount * 7.15;
       if (f1CarGroup) {
         explodedCoreWorldPosition
@@ -1174,7 +1209,10 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         airflow.dispose();
       }
       controls.dispose();
+      carTelemetry.dispose();
+      studioStage.dispose();
       studioLighting.dispose();
+      studioEnvironment.dispose();
       reflection.dispose();
       if (glitchPostProcess) glitchPostProcess.dispose();
       unregisterF1Scene();

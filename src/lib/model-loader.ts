@@ -50,7 +50,37 @@ export const loadModelWithCache = async (
     throw new Error(`Failed to fetch model: ${response.statusText}`);
   }
 
-  const arrayBuffer = await response.arrayBuffer();
+  let arrayBuffer: ArrayBuffer;
+  const contentLengthHeader = response.headers.get('content-length');
+  const totalBytes = contentLengthHeader ? Number(contentLengthHeader) : 0;
+
+  if (response.body && Number.isFinite(totalBytes) && totalBytes > 0 && onProgress) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let receivedBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        receivedBytes += value.byteLength;
+        const pct = Math.min(96, Math.round((receivedBytes / totalBytes) * 96));
+        onProgress(pct);
+      }
+    }
+
+    const merged = new Uint8Array(receivedBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    arrayBuffer = merged.buffer;
+  } else {
+    arrayBuffer = await response.arrayBuffer();
+  }
+
   onProgress?.(100);
 
   // Cache asynchronously for next time without blocking

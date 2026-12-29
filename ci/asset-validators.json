@@ -25,6 +25,12 @@
       "command": "node scripts/verify-rb20-showroom-v5.mjs public/models/2024_redbull_rb20_showroom_v5.glb"
     },
     {
+      "id": "f1-showroom-rb22-v1",
+      "group": "f1",
+      "description": "Verify 2026 RB22 Showroom v1 GLB model hierarchy",
+      "command": "node scripts/verify-rb22-showroom-v1.mjs public/models/2026_redbull_rb22_showroom_v1.glb"
+    },
+    {
       "id": "rose-glb",
       "group": "rose",
       "description": "Verify Rose GLB structure and material contract",

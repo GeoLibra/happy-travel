@@ -122,9 +122,21 @@ export const createF1Airflow = (
         uniform float uSpeed;
         void main() {
           float phase = fract(vUv.x * 2.4 - uTime * uSpeed);
-          float pulse = smoothstep(0.04, 0.20, phase) * (1.0 - smoothstep(0.64, 0.94, phase));
-          float alpha = uOpacity * mix(0.28, 1.0, pulse);
-          gl_FragColor = vec4(uColor * mix(0.65, 1.6, pulse), alpha);
+          float pulse = smoothstep(0.04, 0.18, phase) * (1.0 - smoothstep(0.62, 0.94, phase));
+          float microPhase = fract(vUv.x * 6.0 - uTime * uSpeed * 1.75);
+          float microPulse = smoothstep(0.08, 0.25, microPhase) * (1.0 - smoothstep(0.55, 0.88, microPhase));
+          // Smooth aerodynamic entry ahead of front wing and organic wake fade behind rear wing
+          float endTaper = smoothstep(0.0, 0.10, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
+          // Soft volumetric ribbon profile across tube circumference
+          float core = 0.62 + 0.38 * sin(vUv.y * 3.14159265);
+          // CFD velocity / thermal wake tint: ice-cyan intake -> bright core -> subtle crimson/amber rear wake
+          vec3 midCyan = vec3(0.42, 0.88, 1.0);
+          vec3 wakeTint = vec3(1.0, 0.42, 0.24);
+          vec3 flowColor = mix(uColor, midCyan, smoothstep(0.12, 0.45, vUv.x) * 0.45);
+          flowColor = mix(flowColor, wakeTint, smoothstep(0.72, 0.98, vUv.x) * 0.42);
+          float energy = max(pulse, microPulse * 0.55);
+          float alpha = uOpacity * endTaper * core * mix(0.22, 1.0, energy);
+          gl_FragColor = vec4(flowColor * mix(0.75, 1.85, energy), alpha);
           #include <colorspace_fragment>
         }
       `,

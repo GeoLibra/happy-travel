@@ -191,8 +191,23 @@ export const createF1ExplodedParts = (root: THREE.Object3D): F1ExplodedPart[] =>
   const rootCenterWorld = rootBox.getCenter(new THREE.Vector3());
   const candidates: THREE.Object3D[] = [];
 
+  const isMultiMaterialPrimitiveGroup = (object: THREE.Object3D): boolean => {
+    if (object instanceof THREE.Mesh || object.children.length < 2 || !object.name) return false;
+    const prefix = `${object.name}_`;
+    return object.children.every(
+      (child) => child instanceof THREE.Mesh && child.name.startsWith(prefix),
+    );
+  };
+
+  const isCoherentSemanticAssembly = (object: THREE.Object3D): boolean => (
+    object.name === 'RearBodyAssembly'
+    || object.name.startsWith('WheelSpin_')
+    || object.name.startsWith('WheelStatic_')
+    || isMultiMaterialPrimitiveGroup(object)
+  );
+
   const collectCandidates = (object: THREE.Object3D): void => {
-    if (object !== root && object.name === 'RearBodyAssembly') {
+    if (object !== root && isCoherentSemanticAssembly(object)) {
       candidates.push(object);
       return;
     }

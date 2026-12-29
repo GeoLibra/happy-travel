@@ -49,8 +49,6 @@ export function applyHologramMaterial(f1CarGroup: THREE.Group) {
                 const mat = (origMat as THREE.MeshStandardMaterial).clone();
                 mat.transparent = true;
                 mat.depthWrite = true; // Still use depthWrite for the solid parts
-                mat.metalness = Math.max(0.7, (origMat as any).metalness || 0);
-                mat.roughness = Math.min(0.3, (origMat as any).roughness || 1);
 
                 mat.onBeforeCompile = (shader) => {
                     shader.uniforms.uHologramProgress = HologramShaderUniforms.uHologramProgress;
@@ -62,13 +60,19 @@ export function applyHologramMaterial(f1CarGroup: THREE.Group) {
 
                     shader.vertexShader = `
                         varying vec3 vWorldPos;
+                        varying vec3 vHoloViewNormal;
+                        varying vec3 vHoloViewDir;
                         ${shader.vertexShader}
                     `;
                     shader.vertexShader = shader.vertexShader.replace(
                         '#include <worldpos_vertex>',
                         `
                         #include <worldpos_vertex>
-                        vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+                        vec4 holoWorldPosition = modelMatrix * vec4(transformed, 1.0);
+                        vWorldPos = holoWorldPosition.xyz;
+                        vHoloViewNormal = normalize(normalMatrix * objectNormal);
+                        vec4 holoMvPos = modelViewMatrix * vec4(transformed, 1.0);
+                        vHoloViewDir = normalize(-holoMvPos.xyz);
                         `
                     );
 
@@ -80,6 +84,8 @@ export function applyHologramMaterial(f1CarGroup: THREE.Group) {
                         uniform float uDirection;
                         uniform mat4 uGroupMatrixInverse;
                         varying vec3 vWorldPos;
+                        varying vec3 vHoloViewNormal;
+                        varying vec3 vHoloViewDir;
                         ${shader.fragmentShader}
                     `;
 
@@ -91,55 +97,77 @@ export function applyHologramMaterial(f1CarGroup: THREE.Group) {
                         vec4 groupLocalPos = uGroupMatrixInverse * vec4(vWorldPos, 1.0);
                         float localZ = groupLocalPos.z;
 
-                        float nz = (localZ - uMinZ) / (uMaxZ - uMinZ);
+                        float nz = (localZ - uMinZ) / max(uMaxZ - uMinZ, 0.0001);
                         if (uDirection < 0.0) {
                             nz = 1.0 - nz;
                         }
 
-                        // Single sweep zone
+                        // Single sweep zone from nose to rear wing
                         float targetZ = 1.5 - (uHologramProgress * 2.0);
                         float diff = nz - targetZ;
 
-                        vec3 holoColor = vec3(0.0, 0.6, 1.0);
+                        // View-dependent Fresnel holographic rim highlight
+                        float ndv = abs(dot(normalize(vHoloViewNormal), normalize(vHoloViewDir)));
+                        float fresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.35);
 
-                        vec3 gridPos = groupLocalPos.xyz * 3.0;
-                        float gridX = smoothstep(0.46, 0.5, abs(fract(gridPos.x) - 0.5));
-                        float gridY = smoothstep(0.46, 0.5, abs(fract(gridPos.y) - 0.5));
-                        float gridZ = smoothstep(0.46, 0.5, abs(fract(gridPos.z) - 0.5));
-                        float gridAlpha = max(max(gridX, gridY), gridZ);
+                        vec3 holoCyan = vec3(0.06, 0.72, 1.0);
+                        vec3 holoGold = vec3(1.0, 0.72, 0.08);
+                        vec3 holoRed = vec3(0.92, 0.08, 0.04);
 
-                        float scanline = sin(localZ * 10.0 - uTime * 5.0) * 0.5 + 0.5;
+                        // Dual-scale precision CAD wireframe grid
+                        vec3 gridPos = groupLocalPos.xyz * 4.0;
+                        float gx = smoothstep(0.465, 0.5, abs(fract(gridPos.x) - 0.5));
+                        float gy = smoothstep(0.465, 0.5, abs(fract(gridPos.y) - 0.5));
+                        float gz = smoothstep(0.465, 0.5, abs(fract(gridPos.z) - 0.5));
+                        float majorGrid = max(max(gx, gy), gz);
+
+                        vec3 fineGridPos = groupLocalPos.xyz * 16.0;
+                        float fineGrid = max(
+                            smoothstep(0.47, 0.5, abs(fract(fineGridPos.x) - 0.5)),
+                            smoothstep(0.47, 0.5, abs(fract(fineGridPos.z) - 0.5))
+                        ) * 0.35;
+                        float gridAlpha = clamp(majorGrid + fineGrid, 0.0, 1.0);
+
+                        // Volumetric sweeping telemetry scanline
+                        float scanline = sin(localZ * 14.0 - uTime * 6.5) * 0.5 + 0.5;
                         scanline = pow(scanline, 4.0);
 
-                        vec3 finalHolo = holoColor * 0.2 + holoColor * gridAlpha * 0.8 + holoColor * scanline * 0.5;
+                        vec3 finalHolo =
+                            holoCyan * (0.14 + fresnel * 1.15)
+                            + holoCyan * gridAlpha * 0.72
+                            + vec3(0.35, 0.92, 1.0) * scanline * 0.48;
 
-                        // Leading edge glow
-                        float glowLine = smoothstep(0.1, 0.0, abs(diff)) * 3.0;
-                        vec3 edgeGlow = vec3(0.0, 1.0, 0.8) * glowLine;
+                        // Dual-tone Red Bull leading laser sweep (razor-sharp cyan core + subtle gold/crimson fringe)
+                        float coreLaser = smoothstep(0.032, 0.0, abs(diff)) * 1.45;
+                        float goldFringe = smoothstep(0.095, 0.008, abs(diff + 0.028)) * 0.62;
+                        float redFringe = smoothstep(0.13, 0.015, abs(diff + 0.065)) * 0.36;
+                        vec3 edgeGlow =
+                            vec3(0.45, 0.98, 1.0) * coreLaser
+                            + holoGold * goldFringe
+                            + holoRed * redFringe;
 
-                        // Smooth transition zone: 0.5 units wide
-                        float transitionWidth = 0.5;
+                        // Smooth materialization transition zone
+                        float transitionWidth = 0.38;
 
                         if (diff > 0.0) {
-                            // Behind the scan line - full hologram
-                            float holoAlpha = max(0.3, gridAlpha * 0.8 + scanline * 0.5 + glowLine * 0.3);
+                            // Ahead of the scan line - crisp Fresnel wireframe hologram
+                            float holoAlpha = clamp(0.24 + fresnel * 0.56 + gridAlpha * 0.42 + scanline * 0.22 + coreLaser * 0.22, 0.24, 0.94);
                             gl_FragColor = vec4(finalHolo + edgeGlow, holoAlpha);
                         }
                         else if (diff > -transitionWidth) {
-                            // Transition zone - blend from hologram to solid
+                            // Transition zone - smooth materialization into metallic paint
                             float blendFactor = smoothstep(-transitionWidth, 0.0, diff);
 
-                            float holoAlpha = max(0.3, gridAlpha * 0.8 + scanline * 0.5 + glowLine * 0.3);
+                            float holoAlpha = clamp(0.28 + fresnel * 0.52 + gridAlpha * 0.42 + coreLaser * 0.24, 0.28, 0.94);
                             vec3 holoWithGlow = finalHolo + edgeGlow;
 
-                            // Gradually reduce hologram effect and increase opacity
-                            vec3 blendedColor = mix(gl_FragColor.rgb, holoWithGlow, blendFactor * 0.4);
-                            float blendedAlpha = mix(1.0, holoAlpha, blendFactor);
+                            vec3 blendedColor = mix(gl_FragColor.rgb, holoWithGlow, blendFactor * 0.44);
+                            float blendedAlpha = mix(1.0, holoAlpha, blendFactor * 0.72);
 
-                            gl_FragColor = vec4(blendedColor + vec3(0.0, 0.5, 0.8) * blendFactor * 0.3, blendedAlpha);
+                            gl_FragColor = vec4(blendedColor + edgeGlow * (0.35 + blendFactor * 0.45), blendedAlpha);
                         }
                         else {
-                            // Fully solid area
+                            // Fully materialized real PBR car surface
                             gl_FragColor = vec4(gl_FragColor.rgb, 1.0);
                         }
                         `

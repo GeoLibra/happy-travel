@@ -32,7 +32,7 @@ const MV1TelemetryCard = ({ onClose }: Props) => {
         <div>
           <MV1Badge animated={true} />
           <h2 className="text-2xl font-black text-white italic mt-3 tracking-wide">
-            RB20 X-RAY DATA
+            RB22 X-RAY DATA
           </h2>
           <p className="text-[#FFB800] text-sm font-bold tracking-wider uppercase mt-1">
             Oracle Red Bull Racing
@@ -53,8 +53,8 @@ const MV1TelemetryCard = ({ onClose }: Props) => {
             <Cpu size={16} className="text-[#E10600]" />
             <span className="text-xs font-bold uppercase tracking-wider">Power Unit</span>
           </div>
-          <p className="text-white font-mono text-lg font-bold">RBPTH002</p>
-          <p className="text-xs text-slate-500 mt-1">Honda RBPT 1.6 L V6 t</p>
+          <p className="text-white font-mono text-lg font-bold">DM01</p>
+          <p className="text-xs text-slate-500 mt-1">Red Bull Ford 1.6L V6 Hybrid</p>
         </div>
 
         <div className="bg-black/40 border border-white/10 p-4 rounded-xl">

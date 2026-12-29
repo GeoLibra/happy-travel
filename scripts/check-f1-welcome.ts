@@ -29,10 +29,10 @@ const glitchProbeSource = readFileSync(
   new URL('./run-f1-glitch-webgl-probe.mjs', import.meta.url),
   'utf8',
 );
-const agentGuidance = readFileSync(
-  new URL('../AGENTS.md', import.meta.url),
-  'utf8',
-);
+const agentGuidance = [
+  readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8'),
+  readFileSync(new URL('../docs/agent-guides/f1-showroom.md', import.meta.url), 'utf8'),
+].join('\n');
 
 assert.match(
   particleSource,
@@ -65,13 +65,13 @@ assert.match(source, /z-\[100\]/, 'intentional modal overlays may remain above t
 assert.match(source, /z-\[110\]/, 'the blocking loader must remain above the car');
 
 for (const phrase of [
-  'car canvas stays above ordinary welcome UI',
+  'car canvas above ordinary welcome UI',
   'WheelSpin_FL',
   'versioned GLB',
   'desktop and mobile',
   'arrival timeline',
 ]) {
-  assert.match(agentGuidance, new RegExp(phrase), `AGENTS.md must contain: ${phrase}`);
+  assert.match(agentGuidance, new RegExp(phrase), `Agent guidance must contain: ${phrase}`);
 }
 
 assert.match(
