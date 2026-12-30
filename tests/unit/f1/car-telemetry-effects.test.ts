@@ -104,4 +104,51 @@ describe('F1 Car Telemetry & Studio Stage Effects', () => {
     brakeMat.dispose();
     exhaustMat.dispose();
   });
+
+  it('opens the rear wing DRS pivots on car-hold and closes them smoothly on release', () => {
+    const root = new THREE.Group();
+    const lowerFlap = new THREE.Group();
+    lowerFlap.name = 'RearWingDRS_LowerFlapPivot';
+    const upperFlap = new THREE.Group();
+    upperFlap.name = 'RearWingDRS_UpperFlapPivot';
+    const actuatorLink = new THREE.Group();
+    actuatorLink.name = 'RearWingDRS_ActuatorLinkPivot';
+    root.add(lowerFlap, upperFlap, actuatorLink);
+
+    const controller = createF1CarTelemetryController();
+    controller.bind(root);
+
+    // Hold car -> flaps open (negative X rotation lifts leading edge)
+    for (let i = 0; i < 45; i += 1) {
+      controller.update({
+        time: i / 60,
+        delta: 1 / 60,
+        racingSpeed: 0,
+        holdIntensity: 1.0,
+        reducedMotion: false,
+      });
+    }
+    expect(lowerFlap.rotation.x).toBeLessThan(-0.35);
+    expect(upperFlap.rotation.x).toBeLessThan(-0.45);
+    expect(actuatorLink.rotation.x).toBeLessThan(-0.18);
+
+    // Release car -> flaps snap cleanly back to closed rest pose
+    for (let i = 0; i < 60; i += 1) {
+      controller.update({
+        time: 1 + i / 60,
+        delta: 1 / 60,
+        racingSpeed: 0,
+        holdIntensity: 0,
+        reducedMotion: false,
+      });
+    }
+    expect(Math.abs(lowerFlap.rotation.x)).toBeLessThan(0.01);
+    expect(Math.abs(upperFlap.rotation.x)).toBeLessThan(0.01);
+    expect(Math.abs(actuatorLink.rotation.x)).toBeLessThan(0.01);
+
+    controller.dispose();
+    expect(lowerFlap.rotation.x).toBe(0);
+    expect(upperFlap.rotation.x).toBe(0);
+    expect(actuatorLink.rotation.x).toBe(0);
+  });
 });

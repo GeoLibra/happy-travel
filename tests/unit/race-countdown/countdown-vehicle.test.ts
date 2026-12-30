@@ -75,7 +75,7 @@ describe('loadCountdownVehicle', () => {
     };
 
     await expect(loadCountdownVehicle({ loader })).rejects.toThrow('model unavailable');
-    expect(loader.loadModel).toHaveBeenCalledWith('/models/2026_redbull_rb22_showroom_v1.glb');
+    expect(loader.loadModel).toHaveBeenCalledWith('/models/2026_redbull_rb22_showroom_v3.glb');
   });
 
   it('applies distinct desktop and mobile poses to keep the car in front of the digits', () => {

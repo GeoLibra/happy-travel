@@ -5,11 +5,14 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import {
   BoxGeometry,
   DataTexture,
+  DirectionalLight,
   EquirectangularReflectionMapping,
+  HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
   MeshStandardNodeMaterial,
+  NeutralToneMapping,
   Object3D,
   PerspectiveCamera,
   RedFormat,
@@ -61,6 +64,7 @@ import type {
 } from './time-viz-types';
 
 const ENVIRONMENT_URL = '/environments/lythwood_room_1k.hdr';
+const COUNTDOWN_ENVIRONMENT_URL = '/environments/ferndale_studio_09_1k.hdr';
 const FONT_URL = '/fonts/RussoOne-Regular.ttf';
 const FONT_FAMILY = 'Russo One';
 const MOBILE_ASPECT = 1.2;
@@ -283,9 +287,12 @@ export async function createTslTimeVizScene(
     renderer.dispose();
     throw new DOMException('Countdown scene creation aborted', 'AbortError');
   }
+  const isCountdown = options.mode === 'countdown';
+  const desktopCamera = isCountdown ? DESKTOP_CAMERA_COUNTDOWN : DESKTOP_CAMERA_REFERENCE;
+
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
+  renderer.toneMapping = isCountdown ? NeutralToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = isCountdown ? 1.05 : 1;
   renderer.shadowMap.enabled = false;
   ownResource(renderer, 'renderer');
 
@@ -293,15 +300,29 @@ export async function createTslTimeVizScene(
     dispose: () => undefined,
   }, 'composer');
 
-  const isCountdown = options.mode === 'countdown';
-  const desktopCamera = isCountdown ? DESKTOP_CAMERA_COUNTDOWN : DESKTOP_CAMERA_REFERENCE;
-
   const scene = new Scene();
   const bgDark = uniform(vec3(0.03, 0.03, 0.03));
   const bgBlack = uniform(vec3(0, 0, 0));
   scene.background = new THREE.Color(0x05060a);
   (scene as unknown as { backgroundNode?: unknown }).backgroundNode = screenUV.distance(0.5).remap(0, 1).mix(bgDark, bgBlack);
-  scene.environmentIntensity = 1;
+  scene.environmentIntensity = isCountdown ? 0.95 : 1;
+
+  if (isCountdown) {
+    // Neutral studio direct lights keep the RB22 royal-blue paint, chrome yellow,
+    // matte carbon, and black Pirelli slicks crisp without warm room tint.
+    scene.add(new HemisphereLight(0xf2f6ff, 0x0b0f1a, 1.05));
+    const keyLight = new DirectionalLight(0xffffff, 2.25);
+    keyLight.position.set(5, 9, 8);
+    scene.add(keyLight);
+
+    const fillLight = new DirectionalLight(0xe4efff, 1.15);
+    fillLight.position.set(-7, 4, 6);
+    scene.add(fillLight);
+
+    const rimLight = new DirectionalLight(0xf2f7ff, 1.0);
+    rimLight.position.set(0, 3.5, -7);
+    scene.add(rimLight);
+  }
 
   const camera = new PerspectiveCamera(15, 1280 / 720, 0.1, 100);
   camera.position.set(desktopCamera.x, desktopCamera.y, desktopCamera.z);
@@ -426,6 +447,9 @@ export async function createTslTimeVizScene(
       const sample = float(1).sub(texture(glyphNodes[glyph], localUv).r);
       result.assign(result.add(activeId.equal(float(glyph)).select(sample, float(0))));
     }
+    // Empty slots (activeId === -1, e.g. omitted leading zero when days < 100)
+    // must output SDF outside distance (1.0) so cubeScale evaluates to 0.
+    result.assign(activeId.lessThan(float(0)).select(float(1), result));
     return result;
   });
 
@@ -674,7 +698,9 @@ export async function createTslTimeVizScene(
   ownResource({ dispose: () => reflection.dispose() }, 'floor');
 
   try {
-    const hdr = await new RGBELoader().loadAsync(ENVIRONMENT_URL);
+    const hdr = await new RGBELoader().loadAsync(
+      isCountdown ? COUNTDOWN_ENVIRONMENT_URL : ENVIRONMENT_URL,
+    );
     throwIfAborted(options.signal);
     hdr.mapping = EquirectangularReflectionMapping;
     scene.environment = hdr;
@@ -691,7 +717,7 @@ export async function createTslTimeVizScene(
   scene.add(vehicleGroup);
   let currentVehicle: THREE.Object3D | null = null;
 
-  let currentDigits = Array.from({ length: digitCount }, () => '0');
+  let currentDigits: string[] = Array.from({ length: digitCount }, () => (isCountdown ? ' ' : '0'));
   let activeBank: 'ping' | 'pong' = 'ping';
   let maskFrom = 1;
   let maskTo = 1;
@@ -745,10 +771,30 @@ export async function createTslTimeVizScene(
   });
 
   let layoutMobile: boolean | null = null;
+  let activeCountdownDigitCount = digitCount;
+
+  const syncCountdownCenterOffset = () => {
+    if (!isCountdown) {
+      mesh.position.x = 0;
+      return;
+    }
+    const mobile = mobileUniform.value > 0.5;
+    if (activeCountdownDigitCount === 6) {
+      // Slots 3..8 active (HH MM SS): shift left so active span sits dead-center at X = 0.
+      mesh.position.x = mobile ? -0.505 : -1.75;
+    } else if (activeCountdownDigitCount === 8) {
+      // Slots 1..8 active (DD HH MM SS): slot 0 hidden -> shift left so slots 1..8 sit dead-center.
+      mesh.position.x = mobile ? -0.15 : -0.5;
+    } else {
+      mesh.position.x = 0;
+    }
+  };
+
   const applyCamera = (width: number, height: number) => {
     const mobile = height > 0 && width / height < MOBILE_ASPECT;
     const layoutChanged = layoutMobile !== mobile;
     mobileUniform.value = mobile ? 1 : 0;
+    syncCountdownCenterOffset();
     const desktopCam = isCountdown ? DESKTOP_CAMERA_COUNTDOWN : DESKTOP_CAMERA_REFERENCE;
     const mobileCam = isCountdown ? MOBILE_CAMERA_COUNTDOWN : MOBILE_CAMERA_REFERENCE;
     if (layoutChanged) {
@@ -846,8 +892,14 @@ export async function createTslTimeVizScene(
     setDigits: (digits) => {
       if (disposed) return;
       const is6 = isCountdown && digits.length === 6;
-      const normalized = is6 ? [' ', ' ', ' ', ...digits] : digits;
-      mesh.position.x = is6 ? -1.75 : 0;
+      const is8 = isCountdown && digits.length === 8;
+      activeCountdownDigitCount = is6 ? 6 : is8 ? 8 : digitCount;
+      const normalized = is6
+        ? [' ', ' ', ' ', ...digits]
+        : is8
+          ? [' ', ...digits]
+          : digits;
+      syncCountdownCenterOffset();
       const next = Array.from({ length: digitCount }, (_, index) => {
         const char = normalized[index];
         if (char === ' ') return ' ';

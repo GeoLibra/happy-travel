@@ -58,11 +58,12 @@ function formatShanghaiTime(event: ResolvedRaceEvent, locale: 'zh' | 'en'): stri
 function countdownUnits(parts: CountdownParts): CountdownUnit[] {
   const digits = formatCountdownDigits(parts);
   if (parts.days > 0) {
+    const dayWidth = digits.length === 9 ? 3 : 2;
     return [
-      { key: 'days', messageKey: 'countdown.units.days', value: digits.slice(0, 3).join('') },
-      { key: 'hours', messageKey: 'countdown.units.hours', value: digits.slice(3, 5).join('') },
-      { key: 'minutes', messageKey: 'countdown.units.minutes', value: digits.slice(5, 7).join('') },
-      { key: 'seconds', messageKey: 'countdown.units.seconds', value: digits.slice(7, 9).join('') },
+      { key: 'days', messageKey: 'countdown.units.days', value: digits.slice(0, dayWidth).join('') },
+      { key: 'hours', messageKey: 'countdown.units.hours', value: digits.slice(dayWidth, dayWidth + 2).join('') },
+      { key: 'minutes', messageKey: 'countdown.units.minutes', value: digits.slice(dayWidth + 2, dayWidth + 4).join('') },
+      { key: 'seconds', messageKey: 'countdown.units.seconds', value: digits.slice(dayWidth + 4, dayWidth + 6).join('') },
     ];
   }
   return [
@@ -100,7 +101,8 @@ export function RaceCountdownPage({ onBack }: RaceCountdownPageProps) {
       loadedVehicle = nextVehicle;
       setVehicle(nextVehicle);
       setVehicleState('ready');
-    }, () => {
+    }, (error) => {
+      console.error('[RaceCountdownPage] Countdown vehicle loading failed:', error);
       if (!cancelled) setVehicleState('unavailable');
     });
 

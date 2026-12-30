@@ -7,28 +7,10 @@
       "command": "node scripts/check-showroom-assets.mjs"
     },
     {
-      "id": "f1-showroom-v3",
+      "id": "f1-showroom-rb22-v3",
       "group": "f1",
-      "description": "Verify F1 Showroom v3 GLB model hierarchy and wheel nodes",
-      "command": "node scripts/verify-f1-showroom-v2.mjs public/models/red_bull_f1_showroom_v3.glb"
-    },
-    {
-      "id": "f1-showroom-v4",
-      "group": "f1",
-      "description": "Verify F1 Showroom v4 GLB model hierarchy with inner shrouds",
-      "command": "node scripts/verify-f1-showroom-v2.mjs public/models/red_bull_f1_showroom_v4.glb --require-inner-shrouds"
-    },
-    {
-      "id": "f1-showroom-v5",
-      "group": "f1",
-      "description": "Verify RB20 Showroom v5 GLB model hierarchy",
-      "command": "node scripts/verify-rb20-showroom-v5.mjs public/models/2024_redbull_rb20_showroom_v5.glb"
-    },
-    {
-      "id": "f1-showroom-rb22-v1",
-      "group": "f1",
-      "description": "Verify 2026 RB22 Showroom v1 GLB model hierarchy",
-      "command": "node scripts/verify-rb22-showroom-v1.mjs public/models/2026_redbull_rb22_showroom_v1.glb"
+      "description": "Verify 2026 RB22 Showroom v3 (non-oily PBR + DRS rear wing) GLB contract",
+      "command": "node scripts/verify-rb22-showroom-v3.mjs public/models/2026_redbull_rb22_showroom_v3.glb"
     },
     {
       "id": "rose-glb",

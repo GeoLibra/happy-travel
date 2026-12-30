@@ -139,37 +139,26 @@ function desktopShanghaiOriginX(digitIndex: number, digitSpacing = 2.85, wordGap
 }
 
 function desktopCountdownOriginX(digitIndex: number, digitSpacing: number, totalDigits = 9, groupGap = 1.15): number {
-  if (totalDigits <= 6) {
-    const centers: number[] = [];
-    let curr = 0;
-    for (let i = 0; i < 6; i++) {
-      if (i > 0) {
-        curr += digitSpacing;
-        // Gap between Hours (0..1), Mins (2..3), Secs (4..5)
-        if (i === 2 || i === 4) {
-          curr += groupGap;
-        }
-      }
-      centers.push(curr);
-    }
-    const mid = (centers[0] + centers[5]) / 2;
-    return centers[digitIndex] - mid;
-  }
-
+  const activeCount = totalDigits <= 6 ? 6 : totalDigits === 8 ? 8 : 9;
+  const gapBoundaries = activeCount === 6
+    ? new Set([2, 4])
+    : activeCount === 8
+      ? new Set([2, 4, 6])
+      : new Set([3, 5, 7]);
   const centers: number[] = [];
   let curr = 0;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < activeCount; i += 1) {
     if (i > 0) {
       curr += digitSpacing;
-      // Add gap between Days (0..2) and Hours (3..4), Hours and Mins (5..6), Mins and Secs (7..8)
-      if (i === 3 || i === 5 || i === 7) {
+      if (gapBoundaries.has(i)) {
         curr += groupGap;
       }
     }
     centers.push(curr);
   }
-  const mid = (centers[0] + centers[8]) / 2;
-  return centers[digitIndex] - mid;
+  const mid = (centers[0] + centers[activeCount - 1]) / 2;
+  const safeIndex = Math.min(digitIndex, activeCount - 1);
+  return centers[safeIndex] - mid;
 }
 
 export function buildDigitInstances({
@@ -184,10 +173,11 @@ export function buildDigitInstances({
   const activeDigits = digits.filter((char) => char !== '' && char !== undefined);
   const hasLetters = activeDigits.some((char) => typeof char === 'string' && /[A-Za-z]/.test(char));
   const is6DigitCountdown = mode === 'countdown' && !hasLetters && activeDigits.length === 6;
+  const is8DigitCountdown = mode === 'countdown' && !hasLetters && activeDigits.length === 8;
 
   for (let digitIndex = 0; digitIndex < layout.digitCapacity; digitIndex += 1) {
     const semanticMobilePlacement = mode === 'countdown' && viewport === 'mobile' && !hasLetters
-      ? (is6DigitCountdown
+      ? (is6DigitCountdown || is8DigitCountdown
           ? { row: Math.floor(digitIndex / 2), column: digitIndex % 2, rowLength: 2 }
           : mobileCountdownPlacement(digitIndex))
       : null;
@@ -199,7 +189,8 @@ export function buildDigitInstances({
     let originX: number;
     let originY: number;
 
-    const isMobileCountdown9 = viewport === 'mobile' && mode === 'countdown' && !hasLetters && !is6DigitCountdown;
+    const isMobileCountdown9 = viewport === 'mobile' && mode === 'countdown' && !hasLetters && !is6DigitCountdown && !is8DigitCountdown;
+    const isMobileCountdown8 = viewport === 'mobile' && mode === 'countdown' && !hasLetters && is8DigitCountdown;
     const isMobileCountdown6 = viewport === 'mobile' && mode === 'countdown' && !hasLetters && is6DigitCountdown;
     let rowScale = 1.0;
     let originZ = 0;
@@ -211,7 +202,8 @@ export function buildDigitInstances({
       if (hasLetters) {
         originX = desktopShanghaiOriginX(digitIndex);
       } else {
-        originX = desktopCountdownOriginX(digitIndex, layout.digitSpacing, is6DigitCountdown ? 6 : 9);
+        const countdownLength = is6DigitCountdown ? 6 : is8DigitCountdown ? 8 : 9;
+        originX = desktopCountdownOriginX(digitIndex, layout.digitSpacing, countdownLength);
       }
       originY = ((layout.rows - 1) / 2 - groupRow) * layout.rowSpacing;
     } else if (viewport === 'mobile' && hasLetters) {
@@ -235,6 +227,21 @@ export function buildDigitInstances({
       const cfg = mobileGroupOffsets6[grp] ?? mobileGroupOffsets6[0];
       rowScale = cfg.scale;
       originX = cfg.x + (colInGrp - 0.5) * (0.31 * (rowScale / 0.36));
+      originY = 0;
+      originZ = cfg.z;
+    } else if (isMobileCountdown8) {
+      // 8-digit countdown: DD (left), HH (mid-left), MM (mid-right), SS (right) - 居中对称排布
+      const mobileGroupOffsets8 = [
+        { x: -0.88, z: -0.75, scale: 0.38 }, // Days (2 位, scale 0.38)
+        { x: -0.22, z: -0.25, scale: 0.34 }, // Hours (2 位, scale 0.34)
+        { x: 0.36, z: 0.25, scale: 0.30 },   // Minutes (2 位, scale 0.30)
+        { x: 0.88, z: 0.75, scale: 0.26 },   // Seconds (2 位, scale 0.26)
+      ];
+      const grp = Math.floor(digitIndex / 2);
+      const colInGrp = digitIndex % 2;
+      const cfg = mobileGroupOffsets8[grp] ?? mobileGroupOffsets8[0];
+      rowScale = cfg.scale;
+      originX = cfg.x + (colInGrp - 0.5) * (0.35 * (rowScale / 0.38));
       originY = 0;
       originZ = cfg.z;
     } else if (isMobileCountdown9) {

@@ -91,6 +91,9 @@ export class ShowroomAssetManager {
         });
 
         if (this.cancelledTaskIds.has(taskId) || this.isDisposed) {
+          if (this.modelCache.get(url)?.taskId === taskId) {
+            this.modelCache.delete(url);
+          }
           return {
             success: false,
             data: null,
@@ -105,6 +108,9 @@ export class ShowroomAssetManager {
           isFallback: false,
         };
       } catch (err) {
+        if (this.modelCache.get(url)?.taskId === taskId) {
+          this.modelCache.delete(url);
+        }
         return {
           success: false,
           data: null,
@@ -146,6 +152,9 @@ export class ShowroomAssetManager {
         });
 
         if (this.cancelledTaskIds.has(taskId) || this.isDisposed) {
+          if (this.hdrCache.get(url)?.taskId === taskId) {
+            this.hdrCache.delete(url);
+          }
           return {
             success: false,
             data: null,
@@ -160,6 +169,9 @@ export class ShowroomAssetManager {
           isFallback: false,
         };
       } catch (err) {
+        if (this.hdrCache.get(url)?.taskId === taskId) {
+          this.hdrCache.delete(url);
+        }
         return {
           success: false,
           data: null,

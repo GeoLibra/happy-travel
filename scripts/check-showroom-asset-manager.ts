@@ -100,6 +100,22 @@ async function runTests() {
   assert.equal(failHdrRes.isFallback, true);
   assert.equal(failHdrRes.error?.message, 'HDR Texture Not Found');
 
+  // 3b. Transient failure must not poison cache for subsequent retries
+  let retryAttempts = 0;
+  const retryManager = new ShowroomAssetManager({
+    modelLoader: async () => {
+      retryAttempts += 1;
+      if (retryAttempts === 1) throw new Error('Transient fetch failure');
+      return mockModel;
+    },
+  });
+  const firstTry = await retryManager.loadModel('/models/retry-car.glb');
+  assert.equal(firstTry.success, false);
+  const secondTry = await retryManager.loadModel('/models/retry-car.glb');
+  assert.equal(secondTry.success, true, 'retry after failure must re-invoke loader instead of returning cached failure');
+  assert.equal(secondTry.data, mockModel);
+  assert.equal(retryAttempts, 2);
+
   // 4. Dispose test
   const disposeModelLoader = createMockLoader(mockModel, 100);
   const disposeManager = new ShowroomAssetManager({

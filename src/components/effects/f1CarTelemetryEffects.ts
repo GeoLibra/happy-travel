@@ -57,28 +57,28 @@ export const createF1StudioEnvironment = (
       tempMaterials.push(mat);
     };
 
-    // Main overhead automotive softbox strip (creates sleek longitudinal specular line along nose & sidepods)
-    addPanel(22, 6, 0xfff8ee, 3.6, [0, 14, 2], [0, 0, 0]);
-    // Secondary overhead rear highlight strip
-    addPanel(16, 4.5, 0xdceeff, 2.2, [0, 12, -11], [0, 0, 0]);
-    // Left cool studio fill bank (brings out metallic cobalt blue & carbon weave)
-    addPanel(18, 8, 0x7fd4ff, 2.3, [-16, 6, 6], [0, 1, 0]);
-    // Right warm championship gold/white kicker bank
-    addPanel(16, 7, 0xffe0a3, 1.9, [16, 5.5, 7], [0, 1, 0]);
-    // Rear Red Bull crimson accent rim panel
-    addPanel(14, 5, 0xe10600, 1.6, [-10, 4, -15], [0, 1, 0]);
-    // Subtle front low fill card so front wing & nose underside stay legible
-    addPanel(14, 4, 0xc8e4ff, 1.25, [0, 2.5, 17], [0, 1, 0]);
-    // Ground bounce card
-    addPanel(28, 28, 0x16243b, 0.9, [0, -6, 0], [0, 0, 0]);
+    // Crisp architectural overhead automotive light blade (sharp longitudinal reflection, zero oily haze)
+    addPanel(24, 2.8, 0xfffaf2, 2.6, [0, 14.5, 2], [0, 0, 0]);
+    // Secondary rear overhead highlight strip
+    addPanel(16, 2.4, 0xdceeff, 1.6, [0, 12.5, -11], [0, 0, 0]);
+    // Restrained left cool studio fill strip (sculpts royal cobalt blue & satin carbon weave)
+    addPanel(15, 4.0, 0x8cd8ff, 1.25, [-17, 6.5, 6], [0, 1, 0]);
+    // Restrained right warm rim strip
+    addPanel(14, 3.6, 0xffe4b3, 1.15, [17, 6.0, 7], [0, 1, 0]);
+    // Rear Red Bull crimson accent rim strip
+    addPanel(12, 3.0, 0xe10600, 1.15, [-10, 4, -16], [0, 1, 0]);
+    // Gentle front fill card so front wing & nose decals stay crisp
+    addPanel(12, 2.6, 0xd4e8ff, 0.65, [0, 2.5, 18], [0, 0, 0]);
+    // Dark studio floor bounce card
+    addPanel(28, 28, 0x0d1522, 0.55, [0, -6, 0], [0, 0, 0]);
 
     let pmrem: THREE.PMREMGenerator | null = null;
     try {
       pmrem = new THREE.PMREMGenerator(renderer);
-      envRenderTarget = pmrem.fromScene(envScene, 0.035);
+      envRenderTarget = pmrem.fromScene(envScene, 0.008);
       scene.environment = envRenderTarget.texture;
       if ('environmentIntensity' in scene) {
-        (scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 1.1;
+        (scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity = 0.78;
       }
     } catch {
       disposeCurrent();
@@ -264,10 +264,11 @@ export interface F1CarTelemetryController {
 }
 
 /**
- * Animates authentic F1 car emissive telemetry on existing RB22 materials:
+ * Animates authentic F1 car telemetry & active aero on existing RB22 nodes/materials:
  *  - FIA Rear Rain / ERS Safety Lights (`Safety light`): crisp ~4Hz telemetry flash when active
  *  - Carbon-Ceramic Brake Discs (`Brake_Disc_Carbon`): realistic cherry-orange thermal glow on wheel-hold
  *  - Inconel Exhaust Tailpipe (`Heat stain`): subtle heat glow under engine load
+ *  - 2026 Active-Aero / DRS Rear Wing (`RearWingDRS_*Pivot`): hydraulic flap open on car-hold & crisp close on release
  */
 export const createF1CarTelemetryController = (): F1CarTelemetryController => {
   const safetyLights = new Set<THREE.MeshStandardMaterial>();
@@ -277,22 +278,38 @@ export const createF1CarTelemetryController = (): F1CarTelemetryController => {
     THREE.MeshStandardMaterial,
     { emissive: THREE.Color; emissiveIntensity: number }
   >();
+  const drsPivots: Array<{
+    node: THREE.Object3D;
+    restRotationX: number;
+    openDeltaRad: number;
+  }> = [];
 
   let brakeHeat = 0;
   let exhaustHeat = 0;
+  let drsOpen = 0;
   const brakeHotColor = new THREE.Color(1.0, 0.24, 0.02);
   const exhaustHotColor = new THREE.Color(1.0, 0.34, 0.06);
   const safetyRedColor = new THREE.Color(1.0, 0.04, 0.01);
+
+  const DRS_NODE_OPEN_RADIANS: Record<string, number> = {
+    RearWingDRS_LowerFlapPivot: -0.44, // ~25.2 deg opening around trailing-edge hinge
+    RearWingDRS_UpperFlapPivot: -0.54, // ~30.9 deg opening (flattens upper flap horizontally)
+    RearWingDRS_ActuatorLinkPivot: -0.24, // ~13.8 deg linkage travel
+  };
 
   const restoreOriginals = () => {
     for (const [mat, orig] of originalStates.entries()) {
       mat.emissive.copy(orig.emissive);
       mat.emissiveIntensity = orig.emissiveIntensity;
     }
+    for (const pivot of drsPivots) {
+      pivot.node.rotation.x = pivot.restRotationX;
+    }
     safetyLights.clear();
     brakeDiscs.clear();
     exhausts.clear();
     originalStates.clear();
+    drsPivots.length = 0;
   };
 
   const trackMaterial = (
@@ -314,6 +331,14 @@ export const createF1CarTelemetryController = (): F1CarTelemetryController => {
       restoreOriginals();
       if (!carRoot) return;
       carRoot.traverse((obj) => {
+        const drsAngle = DRS_NODE_OPEN_RADIANS[obj.name];
+        if (drsAngle !== undefined) {
+          drsPivots.push({
+            node: obj,
+            restRotationX: obj.rotation.x,
+            openDeltaRad: drsAngle,
+          });
+        }
         if (!(obj instanceof THREE.Mesh)) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const mat of mats) {
@@ -330,7 +355,8 @@ export const createF1CarTelemetryController = (): F1CarTelemetryController => {
     },
     update: ({ time, delta, racingSpeed, holdIntensity, reducedMotion }) => {
       const safeDelta = Math.min(Math.max(delta, 0), 0.1);
-      const activeLoad = Math.max(holdIntensity, racingSpeed * 0.7);
+      const clampedHold = THREE.MathUtils.clamp(holdIntensity, 0, 1);
+      const activeLoad = Math.max(clampedHold, racingSpeed * 0.7);
 
       // FIA rain/ERS rear light telemetry pulse (~3.8 Hz when revving/arriving, steady glow in studio)
       const rainPulse = reducedMotion
@@ -345,7 +371,7 @@ export const createF1CarTelemetryController = (): F1CarTelemetryController => {
       }
 
       // Brake disc thermal inertia: heats quickly during hold, cools gradually on release
-      const targetBrakeHeat = reducedMotion ? 0 : holdIntensity;
+      const targetBrakeHeat = reducedMotion ? 0 : clampedHold;
       const brakeRate = targetBrakeHeat > brakeHeat ? 2.4 : 1.1;
       brakeHeat += (targetBrakeHeat - brakeHeat) * (1 - Math.exp(-brakeRate * safeDelta));
       for (const mat of brakeDiscs) {
@@ -361,11 +387,26 @@ export const createF1CarTelemetryController = (): F1CarTelemetryController => {
         mat.emissive.copy(exhaustHotColor);
         mat.emissiveIntensity = exhaustHeat * 0.85;
       }
+
+      // Hydraulic DRS / 2026 Active-Aero rear wing actuation on car-hold:
+      // opens smoothly into low-drag straight-line mode when held and snaps shut on release.
+      const drsTarget = clampedHold > 0.04 ? Math.min(1, clampedHold * 1.18) : 0;
+      if (reducedMotion) {
+        drsOpen = drsTarget;
+      } else {
+        const drsRate = drsTarget > drsOpen ? 9.0 : 11.5;
+        drsOpen += (drsTarget - drsOpen) * (1 - Math.exp(-drsRate * safeDelta));
+        if (Math.abs(drsOpen - drsTarget) < 1e-4) drsOpen = drsTarget;
+      }
+      for (const pivot of drsPivots) {
+        pivot.node.rotation.x = pivot.restRotationX + pivot.openDeltaRad * drsOpen;
+      }
     },
     dispose: () => {
       restoreOriginals();
       brakeHeat = 0;
       exhaustHeat = 0;
+      drsOpen = 0;
     },
   };
 };

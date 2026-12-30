@@ -8,11 +8,28 @@ export interface ResolvedRaceEvent {
   source: 'official' | 'estimated';
 }
 
+export interface AnnouncedShanghaiRace {
+  season: number;
+  /** Race start as an ISO-8601 UTC instant. */
+  startsAt: string;
+}
+
+/**
+ * Shanghai race starts that the FIA has published but the Jolpica (Ergast)
+ * mirror may not carry yet. Jolpica stays authoritative for any season it
+ * returns; these entries only fill seasons it has not ingested.
+ */
+export const ANNOUNCED_SHANGHAI_RACES: readonly AnnouncedShanghaiRace[] = [
+  // 2027 FIA calendar, Round 5 Chinese Grand Prix: Sun 18 Apr 2027, 15:00 CST.
+  { season: 2027, startsAt: '2027-04-18T07:00:00Z' },
+];
+
 export interface ResolveRaceOptions {
   now?: Date;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
   timeoutMs?: number;
+  announcedRaces?: readonly AnnouncedShanghaiRace[];
 }
 
 interface RaceResponse {
@@ -84,14 +101,38 @@ function parseRace(race: unknown, nowMs: number): ResolvedRaceEvent | undefined 
   return { startsAt, season: seasonNumber, source: 'official' };
 }
 
+function announcedCandidates(
+  announcedRaces: readonly AnnouncedShanghaiRace[],
+  apiSeasons: ReadonlySet<number>,
+  nowMs: number,
+): ResolvedRaceEvent[] {
+  return announcedRaces.flatMap(({ season, startsAt }) => {
+    const start = new Date(startsAt);
+    if (
+      apiSeasons.has(season) ||
+      Number.isNaN(start.getTime()) ||
+      start.getTime() <= nowMs
+    ) {
+      return [];
+    }
+    return [{ startsAt: start, season, source: 'official' as const }];
+  });
+}
+
+function earliest(events: ResolvedRaceEvent[]): ResolvedRaceEvent | undefined {
+  return [...events].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime())[0];
+}
+
 export async function resolveNextShanghaiRace(
   {
     now = new Date(),
     fetchImpl = fetch,
     signal,
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    announcedRaces = ANNOUNCED_SHANGHAI_RACES,
   }: ResolveRaceOptions = {},
 ): Promise<ResolvedRaceEvent> {
+  const nowMs = now.getTime();
   const requestController = new AbortController();
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   let rejectTermination: ((error: Error) => void) | undefined;
@@ -123,15 +164,25 @@ export async function resolveNextShanghaiRace(
       termination,
     ]);
 
-    const candidates = responses
-      .flatMap((response) => response.MRData.RaceTable.Races)
-      .map((race) => parseRace(race, now.getTime()))
-      .filter((race): race is ResolvedRaceEvent => race !== undefined)
-      .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
+    const races = responses.flatMap((response) => response.MRData.RaceTable.Races);
+    const apiSeasons = new Set(
+      races.flatMap((race) => {
+        const season = typeof race === 'object' && race !== null
+          ? Number((race as Record<string, unknown>).season)
+          : Number.NaN;
+        return Number.isInteger(season) ? [season] : [];
+      }),
+    );
+    const candidates = [
+      ...races
+        .map((race) => parseRace(race, nowMs))
+        .filter((race): race is ResolvedRaceEvent => race !== undefined),
+      ...announcedCandidates(announcedRaces, apiSeasons, nowMs),
+    ];
 
-    return candidates[0] ?? fallbackEvent(now);
+    return earliest(candidates) ?? fallbackEvent(now);
   } catch {
-    return fallbackEvent(now);
+    return earliest(announcedCandidates(announcedRaces, new Set(), nowMs)) ?? fallbackEvent(now);
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId);
     signal?.removeEventListener('abort', handleExternalAbort);

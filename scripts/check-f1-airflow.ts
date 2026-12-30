@@ -21,7 +21,7 @@ interface ShippedGlbJson {
 }
 
 const shippedModelBytes = readFileSync(
-  new URL('../public/models/2026_redbull_rb22_showroom_v1.glb', import.meta.url),
+  new URL('../public/models/2026_redbull_rb22_showroom_v3.glb', import.meta.url),
 );
 assert.equal(
   shippedModelBytes.toString('ascii', 16, 20),

@@ -196,8 +196,8 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
     renderer.setSize(window.innerWidth, window.innerHeight);
     const pixelRatio = Math.min(window.devicePixelRatio, 2);
     renderer.setPixelRatio(pixelRatio);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.24;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.06;
     stateRef.current.baseUniforms.uPixelRatio.value = pixelRatio;
 
     // We will render bgScene first, then scene on top without clearing
@@ -330,20 +330,20 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
     }
 
     // ── 3D Lighting for F1 Model ──
-    const ambientLight = new THREE.HemisphereLight(0xeaf6ff, 0x17324a, 1.15);
+    const ambientLight = new THREE.HemisphereLight(0xeaf6ff, 0x17324a, 0.78);
     scene.add(ambientLight);
 
-    // Bright camera-side key light keeps the dark carbon-fibre pieces readable
-    // when they separate and no longer receive light bounced from nearby parts.
-    const mainLight = new THREE.DirectionalLight(0xfff4dc, 2.65);
+    // Sculpted camera-side key light keeps the dark carbon-fibre pieces readable
+    // without blowing out highlights or creating an oily multi-hotspot sheen.
+    const mainLight = new THREE.DirectionalLight(0xfff6ea, 1.75);
     mainLight.position.set(8, 16, 24);
     scene.add(mainLight);
 
-    const fillLight = new THREE.DirectionalLight(0x8bd8ff, 1.85);
+    const fillLight = new THREE.DirectionalLight(0x9bdcff, 1.05);
     fillLight.position.set(-18, 8, 16);
     scene.add(fillLight);
 
-    const lowerFillLight = new THREE.PointLight(0xffc85a, 2.1, 90, 1.4);
+    const lowerFillLight = new THREE.PointLight(0xffd27a, 0.78, 90, 1.4);
     lowerFillLight.position.set(4, -4, 18);
     scene.add(lowerFillLight);
 
@@ -354,7 +354,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
     const explodedCoreWorldPosition = new THREE.Vector3();
     scene.add(explodedCoreLight);
 
-    const rimLight = new THREE.DirectionalLight(0xE10600, 1.8);
+    const rimLight = new THREE.DirectionalLight(0xE10600, 1.35);
     rimLight.position.set(-10, 5, -5);
     scene.add(rimLight);
 
@@ -796,7 +796,7 @@ const ParticleBackground: React.FC<ParticleBackgroundProps> = ({
         }
       }
       studioLighting.update(wheelMotion.holdIntensity);
-      rimLight.intensity = 1.65 + racingSpeed * 1.15 + wheelMotion.holdIntensity * 1.35;
+      rimLight.intensity = 1.30 + racingSpeed * 0.95 + wheelMotion.holdIntensity * 1.15;
       carTelemetry.update({
         time,
         delta,

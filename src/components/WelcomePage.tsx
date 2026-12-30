@@ -18,7 +18,7 @@ import {
 import { ShowroomAssetManager } from './showroom/asset-manager';
 import { useI18n } from '../i18n';
 
-const F1_SHOWROOM_MODEL_URL = '/models/2026_redbull_rb22_showroom_v1.glb?v=rb22-1';
+const F1_SHOWROOM_MODEL_URL = '/models/2026_redbull_rb22_showroom_v3.glb?v=rb22-3';
 
 const StartLights = ({ progress, isPressing }: { progress: number, isPressing: boolean }) => {
   if (!isPressing && progress === 0) return null;
@@ -68,6 +68,7 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [glitchProgress, setGlitchProgress] = useState<number | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const audioPlaybackActiveRef = React.useRef(false);
   const enterTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoExplodeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const glitchFrameRef = React.useRef<number | null>(null);
@@ -86,6 +87,14 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
         : modelLoading
           ? 'loading'
           : 'idle';
+
+  const stopIgnitionAudio = useCallback(() => {
+    audioPlaybackActiveRef.current = false;
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+  }, []);
 
   const cancelAutomaticShowroomSequence = useCallback(() => {
     if (autoExplodeTimerRef.current) {
@@ -196,8 +205,9 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
 
   useEffect(() => () => {
     if (enterTimerRef.current) clearTimeout(enterTimerRef.current);
+    stopIgnitionAudio();
     cancelAutomaticShowroomSequence();
-  }, [cancelAutomaticShowroomSequence]);
+  }, [cancelAutomaticShowroomSequence, stopIgnitionAudio]);
 
   useEffect(() => {
     progressRef.current = progress;
@@ -268,13 +278,10 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
 
     if (isPressing && currentProgress < 100) {
       startProgression(currentProgress);
-    } else if (!isPressing && currentProgress > 0 && currentProgress < 30) {
+    } else if (!isPressing && currentProgress < 30) {
       progressRef.current = 0;
       setProgress(0);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
+      stopIgnitionAudio();
     } else if (!isPressing && currentProgress >= 30 && currentProgress < 100) {
       startProgression(currentProgress);
     }
@@ -282,7 +289,7 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
     return () => {
       if (interval !== null) clearInterval(interval);
     };
-  }, [isPressing]);
+  }, [isPressing, stopIgnitionAudio]);
 
 
 
@@ -474,11 +481,23 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 ignoreNextEnterClickRef.current = false;
                 pointerStartedReadyRef.current = progressRef.current >= 100;
                 event.currentTarget.setPointerCapture?.(event.pointerId);
-                if (pointerStartedReadyRef.current) return;
+                if (pointerStartedReadyRef.current || modelLoading) return;
                 setIsPressing(true);
-                if (audioRef.current) {
-                  audioRef.current.currentTime = 0;
-                  audioRef.current.play().catch(() => {});
+                const alreadyCommitted = progressRef.current >= 30;
+                audioPlaybackActiveRef.current = true;
+                if (audioRef.current && (!alreadyCommitted || audioRef.current.paused)) {
+                  if (!alreadyCommitted) {
+                    audioRef.current.currentTime = 0;
+                  }
+                  const playPromise = audioRef.current.play();
+                  if (playPromise) {
+                    void playPromise.then(() => {
+                      if (!audioPlaybackActiveRef.current && audioRef.current) {
+                        audioRef.current.pause();
+                        audioRef.current.currentTime = 0;
+                      }
+                    }).catch(() => {});
+                  }
                 }
               }}
               onPointerMove={(event) => {
@@ -500,9 +519,14 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                   && event.clientY >= rect.top
                   && event.clientY <= rect.bottom;
                 if (!isInsideButton) ignoreNextEnterClickRef.current = true;
+                const isCommitted = progressRef.current >= 30;
                 setProgress((value) => (
-                  value >= 30 || progressRef.current >= 30 ? Math.max(value, 30) : value
+                  value >= 30 || isCommitted ? Math.max(value, 30) : 0
                 ));
+                if (!isCommitted) {
+                  progressRef.current = 0;
+                  stopIgnitionAudio();
+                }
                 setIsPressing(false);
                 if (!pointerStartedReadyRef.current) {
                   ignoreNextEnterClickRef.current = true;
@@ -513,11 +537,19 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
                   event.currentTarget.releasePointerCapture(event.pointerId);
                 }
+                const isCommitted = progressRef.current >= 30;
+                if (!isCommitted) {
+                  progressRef.current = 0;
+                  setProgress(0);
+                  stopIgnitionAudio();
+                }
+                setIsPressing(false);
                 pointerStartedReadyRef.current = false;
               }}
               onKeyDown={(event) => {
                 if (event.repeat || (event.key !== ' ' && event.key !== 'Enter')) return;
                 event.preventDefault();
+                if (modelLoading) return;
                 if (progressRef.current >= 100) {
                   ignoreNextEnterClickRef.current = true;
                   triggerPreparedEnter();
@@ -525,17 +557,34 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 }
                 ignoreNextEnterClickRef.current = true;
                 setIsPressing(true);
-                if (audioRef.current) {
-                  audioRef.current.currentTime = 0;
-                  audioRef.current.play().catch(() => {});
+                const alreadyCommitted = progressRef.current >= 30;
+                audioPlaybackActiveRef.current = true;
+                if (audioRef.current && (!alreadyCommitted || audioRef.current.paused)) {
+                  if (!alreadyCommitted) {
+                    audioRef.current.currentTime = 0;
+                  }
+                  const playPromise = audioRef.current.play();
+                  if (playPromise) {
+                    void playPromise.then(() => {
+                      if (!audioPlaybackActiveRef.current && audioRef.current) {
+                        audioRef.current.pause();
+                        audioRef.current.currentTime = 0;
+                      }
+                    }).catch(() => {});
+                  }
                 }
               }}
               onKeyUp={(event) => {
                 if (event.key !== ' ' && event.key !== 'Enter') return;
                 event.preventDefault();
+                const isCommitted = progressRef.current >= 30;
                 setProgress((value) => (
-                  value >= 30 || progressRef.current >= 30 ? Math.max(value, 30) : value
+                  value >= 30 || isCommitted ? Math.max(value, 30) : 0
                 ));
+                if (!isCommitted) {
+                  progressRef.current = 0;
+                  stopIgnitionAudio();
+                }
                 setIsPressing(false);
               }}
               onClick={handleEnter}
@@ -613,19 +662,6 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
                 <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-[#001A30] animate-pulse" style={{ animationDelay: '1s' }} /><span>48 Pole Positions</span></div>
               </motion.div>
             </motion.div>
-          </div>
-        </div>
-
-        {/* Bottom safe-area showroom gesture hint (below car canvas, clear of car silhouette) */}
-        <div
-          className={`fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-[70] pointer-events-none max-w-[calc(100vw-24px)] transition-opacity duration-700 ${
-            progress >= 100 && !isTransitioning ? 'opacity-100' : 'opacity-0'
-          }`}
-          aria-hidden={progress < 100 || isTransitioning}
-        >
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#001A30]/80 border border-[#38d4ff]/30 backdrop-blur-md text-[9.5px] sm:text-xs font-mono font-semibold tracking-wide sm:tracking-wider text-sky-100/95 shadow-[0_8px_24px_rgba(0,0,0,0.45)] whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#38d4ff] animate-pulse shrink-0" />
-            {/* <span>{t('welcome.carHints')}</span> */}
           </div>
         </div>
       </div>

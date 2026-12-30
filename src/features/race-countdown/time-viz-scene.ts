@@ -37,6 +37,7 @@ import type {
 import { createTslTimeVizScene } from './time-viz-tsl';
 
 const ENVIRONMENT_URL = '/environments/lythwood_room_1k.hdr';
+const COUNTDOWN_ENVIRONMENT_URL = '/environments/ferndale_studio_09_1k.hdr';
 const MOBILE_BREAKPOINT = 768;
 const INITIAL_WIDTH = 1280;
 const INITIAL_HEIGHT = 720;
@@ -594,6 +595,8 @@ export async function createTimeVizScene(options: TimeVizSceneOptions): Promise<
     if (!cellMesh) return;
     const capacity = getTimeVizLayout(options.mode, viewport).digitCapacity;
     const nextDigits = normalizedDigits(digits, capacity);
+    const activeCount = (arr: string[]) => arr.filter((c) => c !== '').length;
+    const layoutShift = activeCount(nextDigits) !== activeCount(currentDigits);
     const instances = buildDigitInstances({
       digits: nextDigits,
       mode: options.mode,
@@ -603,7 +606,7 @@ export async function createTimeVizScene(options: TimeVizSceneOptions): Promise<
     let changed = false;
 
     for (let digitIndex = 0; digitIndex < capacity; digitIndex += 1) {
-      if (!forceAll && nextDigits[digitIndex] === currentDigits[digitIndex]) continue;
+      if (!forceAll && !layoutShift && nextDigits[digitIndex] === currentDigits[digitIndex]) continue;
       changed = true;
       const firstCell = digitIndex * CELLS_PER_DIGIT;
 
@@ -684,7 +687,10 @@ export async function createTimeVizScene(options: TimeVizSceneOptions): Promise<
     );
 
     try {
-      environment = await dependencies.loadEnvironment(renderer, ENVIRONMENT_URL);
+      environment = await dependencies.loadEnvironment(
+        renderer,
+        options.mode === 'countdown' ? COUNTDOWN_ENVIRONMENT_URL : ENVIRONMENT_URL,
+      );
     } catch (error) {
       if (options.signal?.aborted) throw error;
       environment = null;

@@ -75,6 +75,31 @@ describe('buildDigitInstances', () => {
     expect(rowByDigit).toEqual([0, 0, 1, 1, 2, 2]);
   });
 
+  it('centers 8-digit countdown (2-digit days) symmetrically on desktop and 4 pairs on mobile', () => {
+    const desktopResult = buildDigitInstances({
+      digits: ['7', '4', '1', '7', '5', '0', '2', '1'],
+      mode: 'countdown',
+      viewport: 'desktop',
+      seed: 26,
+    });
+    const visibleX = desktopResult.filter((item) => item.visible).map((item) => item.position[0]);
+    const center = (Math.min(...visibleX) + Math.max(...visibleX)) / 2;
+    // Slot 8 is hidden, and active slots 0..7 are horizontally centered around 0
+    expect(desktopResult.filter((item) => item.digitIndex === 8).every((item) => !item.visible)).toBe(true);
+    expect(Math.abs(center)).toBeLessThan(0.25);
+
+    const mobileResult = buildDigitInstances({
+      digits: ['7', '4', '1', '7', '5', '0', '2', '1'],
+      mode: 'countdown',
+      viewport: 'mobile',
+      seed: 26,
+    });
+    const rowByDigit = Array.from({ length: 8 }, (_, digitIndex) => (
+      mobileResult.find((item) => item.digitIndex === digitIndex)?.groupRow
+    ));
+    expect(rowByDigit).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
   it('keeps mobile countdown units together in four semantic rows', () => {
     const result = buildDigitInstances({
       digits: ['8', '8', '8', '8', '8', '8', '8', '8', '8'],

@@ -14,6 +14,7 @@ test('browser resolver aborts never-settling requests and returns the estimate',
       }) as typeof fetch,
       now: new Date('2026-08-15T00:00:00+08:00'),
       timeoutMs: 50,
+      announcedRaces: [],
     });
     return {
       aborted: signals.every((signal) => signal.aborted),
@@ -46,6 +47,7 @@ test('browser resolver timeout wins over intercepted native fetch requests', asy
     const event = await resolveNextShanghaiRace({
       now: new Date('2026-08-15T00:00:00+08:00'),
       timeoutMs: 50,
+      announcedRaces: [],
     });
     return { source: event.source, startsAt: event.startsAt.toISOString() };
   });

@@ -10,7 +10,7 @@ import { trackCountdownResource } from '@/src/lib/test-observability';
 
 import type { ViewportKind } from './digit-layout';
 
-const COUNTDOWN_ENVIRONMENT_INTENSITY = 1.35;
+const COUNTDOWN_ENVIRONMENT_INTENSITY = 0.44;
 
 export const COUNTDOWN_VEHICLE_POSES = {
   desktop: { position: [0, 0, 2.8], rotation: [0, -0.18, 0], scale: 1.15 },
