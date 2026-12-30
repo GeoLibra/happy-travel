@@ -625,7 +625,7 @@ const WelcomePage: React.FC<WelcomeProps> = ({ onEnter, onPrepareEnter }) => {
         >
           <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#001A30]/80 border border-[#38d4ff]/30 backdrop-blur-md text-[9.5px] sm:text-xs font-mono font-semibold tracking-wide sm:tracking-wider text-sky-100/95 shadow-[0_8px_24px_rgba(0,0,0,0.45)] whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#38d4ff] animate-pulse shrink-0" />
-            <span>{t('welcome.carHints')}</span>
+            {/* <span>{t('welcome.carHints')}</span> */}
           </div>
         </div>
       </div>
