@@ -82,6 +82,18 @@ test('runs 5-cycle WebGL renderer lifecycle trend and verifies GPU resources sta
     // Wait for canvas to be rendering (observable WebGL readiness)
     await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15_000 });
 
+    // Wait for the F1 car model to be injected and compiled on this mount so
+    // every cycle samples full showroom GPU resources rather than racing with
+    // IndexedDB GLB decoding.
+    await page.waitForFunction(
+      () => {
+        const audit = (window as any).__HAPPY_TRAVEL_TEST__?.sceneAudit?.('f1-welcome');
+        return audit?.details?.hasAllRuntimeWheelNodes === true;
+      },
+      undefined,
+      { timeout: 60_000 },
+    );
+
     // 5. Query WebGL renderer telemetry snapshot
     const metrics = await getResourceSnapshot(page);
 
