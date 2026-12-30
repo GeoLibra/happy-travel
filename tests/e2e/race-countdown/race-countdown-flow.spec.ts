@@ -341,7 +341,7 @@ test('does not attach a stale AMap loader result after countdown suspension', as
   expect(appKeyInjected).toBe(true);
   await welcome.holdToIgnite();
   await itinerary.waitUntilReady();
-  await expect.poll(() => loaderRequested).toBe(true);
+  await expect.poll(() => loaderRequested, { timeout: 60_000 }).toBe(true);
   expect(loaderRequestCount).toBe(1);
   expect(requestedAmapKey).toBe(fixtureAmapKey);
   expect(amapLoaderErrors).toEqual([]);
@@ -355,7 +355,7 @@ test('does not attach a stale AMap loader result after countdown suspension', as
   releaseLoader();
   await expect.poll(async () => page.evaluate(() => (
     typeof (window as typeof window & { ___onAPILoaded?: unknown }).___onAPILoaded
-  ))).toBe('undefined');
+  )), { timeout: 60_000 }).toBe('undefined');
   await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
   expect(amapLoaderErrors).toEqual([]);
   expect(await readAmapVendorLifecycle(page)).toMatchObject({

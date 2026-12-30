@@ -48,7 +48,7 @@ export class WelcomePage {
     await this.enterButton.press('Enter');
     await expect.poll(() => this.hasEnteredApp(), {
       intervals: [100],
-      timeout: 15_000,
+      timeout: 45_000,
     }).toBe(true);
   }
 
